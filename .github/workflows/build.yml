@@ -16,7 +16,7 @@ jobs:
           apt-get update
           apt-get install -y ffmpeg wget unzip
           for i in 1 2 3 4 5; do
-            dkp-pacman -Sy --noconfirm 3ds-dev 3ds-examples 3ds-opusfile 3ds-libopus 3ds-libogg && break
+            dkp-pacman -Sy --noconfirm 3ds-dev 3ds-examples 3ds-opusfile 3ds-libopus 3ds-libogg 3ds-libjpeg-turbo && break
             echo "retry $i"
             sleep 30
           done
@@ -47,7 +47,7 @@ jobs:
           cp music.bin inmking/data/music.bin
           cp main.c inmking/source/main.c
           cd inmking
-          sed -i 's/^LIBS.*/LIBS := -lcitro2d -lcitro3d -lopusfile -lopus -logg -lctru -lm/' Makefile
+          sed -i 's/^LIBS.*/LIBS := -lcitro2d -lcitro3d -lopusfile -lopus -logg -ljpeg -lctru -lm/' Makefile
           sed -i 's/^LIBDIRS.*/LIBDIRS := $(PORTLIBS) $(CTRULIB)/' Makefile
           make
 
