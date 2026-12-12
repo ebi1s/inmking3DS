@@ -56,7 +56,7 @@ jobs:
           export PATH=$PATH:/opt/devkitpro/tools/bin
           bannertool makebanner -i banner.png -a banner.wav -o banner.bnr
           bannertool makesmdh -s "inmking" -l "inmking" -p "inmking" -i icon.png -o icon.icn
-          makerom -f cia -o inmking/inmking.cia -target t -exefslogo -elf inmking/inmking.elf -rsf app.rsf -icon icon.icn -banner banner.bnr
+          makerom -f cia -o inmking/inmking.cia -target t -exefslogo -elf inmking/inmking.elf -desc app:4 -icon icon.icn -banner banner.bnr
 
       - uses: actions/upload-artifact@v4
         with:
