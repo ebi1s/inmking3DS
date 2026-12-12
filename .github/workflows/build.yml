@@ -1,0 +1,66 @@
+name: build-3ds
+
+on:
+  workflow_dispatch:
+  push:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    container: devkitpro/devkitarm
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install tools
+        run: |
+          apt-get update
+          apt-get install -y ffmpeg wget unzip
+          for i in 1 2 3 4 5; do
+            dkp-pacman -Sy --noconfirm 3ds-dev 3ds-examples 3ds-opusfile 3ds-libopus 3ds-libogg && break
+            echo "retry $i"
+            sleep 30
+          done
+          wget -q https://github.com/diasurgical/bannertool/releases/download/1.2.0/bannertool.zip
+          unzip -j bannertool.zip "linux-x86_64/bannertool" -d /opt/devkitpro/tools/bin
+          wget -q https://github.com/3DSGuy/Project_CTR/releases/download/makerom-v0.18/makerom-v0.18-ubuntu_x86_64.zip
+          unzip makerom-v0.18-ubuntu_x86_64.zip makerom -d /opt/devkitpro/tools/bin
+          chmod a+x /opt/devkitpro/tools/bin/bannertool /opt/devkitpro/tools/bin/makerom
+
+      - name: Prepare banner sound (max 3 sec)
+        run: |
+          SRC=$(ls omae.* 2>/dev/null | head -n 1 || true)
+          if [ -n "$SRC" ]; then
+            echo "banner sound: $SRC"
+            ffmpeg -y -i "$SRC" -t 3 -ac 1 -ar 22050 -c:a pcm_s16le banner.wav
+          else
+            echo "omae.* not found: using silence"
+            ffmpeg -y -f lavfi -i anullsrc=r=22050:cl=mono -t 1 -c:a pcm_s16le banner.wav
+          fi
+
+      - name: Build app
+        run: |
+          find /opt/devkitpro/portlibs -name 'opusfile.h' || true
+          export CPATH=/opt/devkitpro/portlibs/3ds/include:/opt/devkitpro/portlibs/3ds/include/opus
+          export LIBRARY_PATH=/opt/devkitpro/portlibs/3ds/lib
+          cp -r /opt/devkitpro/examples/3ds/templates/application inmking
+          mkdir -p inmking/data
+          cp music.bin inmking/data/music.bin
+          cp main.c inmking/source/main.c
+          cd inmking
+          sed -i 's/^LIBS.*/LIBS := -lcitro2d -lcitro3d -lopusfile -lopus -logg -lctru -lm/' Makefile
+          sed -i 's/^LIBDIRS.*/LIBDIRS := $(PORTLIBS) $(CTRULIB)/' Makefile
+          make
+
+      - name: Make CIA
+        run: |
+          export PATH=$PATH:/opt/devkitpro/tools/bin
+          bannertool makebanner -i banner.png -a banner.wav -o banner.bnr
+          bannertool makesmdh -s "inmking" -l "inmking" -p "inmking" -i icon.png -o icon.icn
+          makerom -f cia -o inmking/inmking.cia -target t -exefslogo -elf inmking/inmking.elf -rsf app.rsf -icon icon.icn -banner banner.bnr
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: inmking
+          path: |
+            inmking/inmking.cia
+            inmking/inmking.3dsx
